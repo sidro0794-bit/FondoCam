@@ -298,9 +298,14 @@ class Interfaz:
         if not hay_camara_virtual():
             t = self.tarjeta(p)
             self.texto(t, "Falta la cámara virtual", 15, negrita=True, color=AMBAR, anchor="w").pack(fill="x")
-            self.parrafo(t, "FondoCam usa la cámara virtual de OBS Studio, que es gratis. Instálalo una vez, "
-                            "sin abrirlo, y vuelve a abrir FondoCam.", 350)
-            self.boton(t, "Descargar OBS Studio", lambda: webbrowser.open("https://obsproject.com/download"), True)
+            if rutas.EXE:
+                self.parrafo(t, "Sin ella, las demás apps no ven FondoCam. Vuelve a instalar FondoCam y di que sí "
+                                "cuando Windows pida permiso.", 350)
+                self.boton(t, "Descargar el instalador", lambda: webbrowser.open(rutas.WEB + "/releases/latest"), True)
+            else:
+                self.parrafo(t, "Viene con OBS Studio, que es gratis. Instálalo una vez, sin abrirlo, y vuelve a "
+                                "abrir FondoCam.", 350)
+                self.boton(t, "Descargar OBS Studio", lambda: webbrowser.open("https://obsproject.com/download"), True)
         t = self.tarjeta(p)
         self.texto(t, "1.  Elige cómo sales", 15, negrita=True, anchor="w").pack(fill="x", pady=(0, self.px(6)))
         self.boton(t, "Poner una foto o un vídeo detrás", self.elegir_archivo, True, "\ue8b9")

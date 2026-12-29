@@ -1,0 +1,8 @@
+Camara virtual de OBS Studio 33.0.3, copiada sin cambios.
+Los .dll estan firmados por OBS Project, LLC.
+
+Licencia: GNU GPL version 2 (gplv2.txt).
+Codigo fuente de esta misma version:
+https://github.com/obsproject/obs-studio/releases/download/33.0.3/OBS-Studio-33.0.3-Sources.tar.gz
+
+FondoCam no esta hecha ni respaldada por OBS Project.

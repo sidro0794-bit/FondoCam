@@ -161,8 +161,8 @@ def explicar(e):
     if isinstance(e, OSError) and ("urlopen" in texto or "HTTP" in texto):
         return "no hay conexión para descargar los modelos (solo hace falta la primera vez)."
     if "virtual" in texto.lower():
-        return ("no se puede usar la cámara virtual. Comprueba que OBS Studio está instalado y que su cámara "
-                "virtual no está encendida en otro programa.")
+        return ("no se puede usar la cámara virtual. Puede que la esté usando otro programa, como OBS: ciérralo. "
+                "Si sigue igual, vuelve a instalar FondoCam.")
     return texto.rstrip(".") + "."
 
 

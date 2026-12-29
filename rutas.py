@@ -4,7 +4,7 @@ import sys
 import threading
 import urllib.request
 
-VERSION = "1.0.2"
+VERSION = "1.1.0"
 WEB = "https://github.com/sidro0794-bit/FondoCam"
 EXE = getattr(sys, "frozen", False)
 RECURSOS = getattr(sys, "_MEIPASS", None) or os.path.dirname(os.path.abspath(__file__))  # iconos y miniaturas

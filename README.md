@@ -1,10 +1,10 @@
 <div align="center">
 
-<a href="https://github.com/sidro0794-bit/FondoCam/releases/latest/download/FondoCam.exe">
-  <img src="imagenes/descargar.png" alt="Descargar FondoCam.exe para Windows" width="640">
+<a href="https://github.com/sidro0794-bit/FondoCam/releases/latest/download/FondoCam-Instalador.exe">
+  <img src="imagenes/descargar.png" alt="Descargar el instalador de FondoCam para Windows" width="640">
 </a>
 
-Windows 10 y 11 de 64 bits. Necesita [OBS Studio](https://obsproject.com/download) instalado (gratis) para la cámara virtual.
+Windows 10 y 11 de 64 bits. Lleva dentro la cámara virtual: no hay que instalar nada más.
 
 # FondoCam
 
@@ -16,8 +16,8 @@ Windows 10 y 11 de 64 bits. Necesita [OBS Studio](https://obsproject.com/downloa
 
 ## Empezar
 
-1. Instala [OBS Studio](https://obsproject.com/download). No hace falta abrirlo: FondoCam solo usa su cámara virtual.
-2. Descarga `FondoCam.exe` y ábrelo. La primera vez necesita internet para bajar los modelos (unos 40 MB).
+1. Descarga el instalador con el botón de arriba y ábrelo. Di que sí cuando Windows pida permiso: es para instalar la cámara virtual.
+2. Pulsa *Instalar*. Al terminar, FondoCam se abre sola. La primera vez necesita internet para bajar los modelos (unos 30 MB).
 3. En Discord, OmeTV, Azar o WhatsApp Web, elige la cámara **OBS Virtual Camera**.
 
 > **¿Windows dice que protegió tu PC?** Sale porque el programa no está firmado. Si lo has descargado de esta página, pulsa *Más información* y *Ejecutar de todas formas*.
@@ -53,6 +53,7 @@ Windows 10 y 11 de 64 bits. Necesita [OBS Studio](https://obsproject.com/downloa
 ## Si algo falla
 
 - **No sale la cámara en mi app:** cierra y abre la app (o el navegador) con FondoCam ya en marcha.
+- **«Falta la cámara virtual»:** vuelve a abrir el instalador.
 - **«La cámara no responde»:** otra app está usando tu webcam. En esa app elige OBS Virtual Camera.
 - **WhatsApp:** usa [WhatsApp Web](https://web.whatsapp.com). La app de Windows no muestra las cámaras virtuales.
 - **Va a tirones:** en Ajustes, apaga el seguimiento de manos.
@@ -67,7 +68,7 @@ La imagen de tu cámara se procesa en tu ordenador. Solo se envía algo fuera si
 git clone https://github.com/sidro0794-bit/FondoCam.git
 ```
 
-Abre `ABRIR.bat`: instala Python 3.11, OBS y las dependencias si faltan, y arranca la app. Para crear el `.exe`, abre después `crear_exe.bat`; sale en `dist\FondoCam.exe`.
+Abre `ABRIR.bat`: instala Python 3.11, OBS y las dependencias si faltan, y arranca la app. Para crear el instalador, instala [Inno Setup 6](https://jrsoftware.org/isdl.php) y abre después `crear_exe.bat`; sale en `dist\FondoCam-Instalador.exe`.
 
 | Archivo | Para qué |
 |---|---|
@@ -77,5 +78,8 @@ Abre `ABRIR.bat`: instala Python 3.11, OBS y las dependencias si faltan, y arran
 | `avatar.py`, `modelos.py`, `objetos.py` | Seguimiento de la cara y personajes 3D |
 | `pantalla_gestos.py` y un archivo por efecto | Gestos con las manos |
 | `juego.py`, `juegos.py` | Juegos |
+| `instalador.iss`, `camara/` | Instalador y cámara virtual de OBS |
 
 Usa [MediaPipe](https://github.com/google-ai-edge/mediapipe), [Robust Video Matting](https://github.com/PeterL1n/RobustVideoMatting), [pyvirtualcam](https://github.com/letmaik/pyvirtualcam), [ONNX Runtime](https://github.com/microsoft/onnxruntime), [OpenCV](https://opencv.org) y [ModernGL](https://github.com/moderngl/moderngl).
+
+La cámara virtual de `camara/` es la de [OBS Studio](https://github.com/obsproject/obs-studio), sin cambios y con licencia GPL 2. FondoCam no está hecha ni respaldada por OBS Project.
