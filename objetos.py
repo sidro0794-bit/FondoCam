@@ -1,7 +1,7 @@
 """Personajes que no son avatares: fruta, objetos e iconos con cara (diseños propios)."""
 import numpy as np
 
-from avatar import PERSONAJES, P, _color, elipsoide, tubo
+from avatar import PERSONAJES, P, _color, elipsoide, norma, rejilla, tubo
 from modelos import bola
 
 VERDE, HOJA, TALLO = (90, 180, 70), (120, 205, 80), (120, 82, 44)
@@ -85,15 +85,102 @@ def martillo():
             tubo([(-.8, .75, .57), (.8, .75, .57)], [.05, .05], brillo)]
 
 
+def ancho_porro(y):
+    """Radio del porro a cada altura: un cono, fino en la boquilla."""
+    return np.interp(y, (-2.75, -2.0, -1.0, 0, 1.0, 1.75, 2.05), (.56, .64, .82, .93, .98, .98, .94))
+
+
+def cara_porro(x, y):
+    return np.sqrt(np.clip(ancho_porro(y) ** 2 - x ** 2, .04, None)) + .07
+
+
+def _ruido(azar, forma, celdas):
+    """Manchas suaves entre 0 y 1 que dan la vuelta al tubo sin que se note la unión."""
+    alto, ancho = forma
+    base = azar.random((celdas[0], celdas[1]))
+    base = np.concatenate([base, base[:, :1]], axis=1)
+    fila, col = np.linspace(0, celdas[0] - 1, alto), np.linspace(0, celdas[1], ancho)
+    a, b = fila.astype(int).clip(0, celdas[0] - 2), col.astype(int).clip(0, celdas[1] - 1)
+    u, v = (fila - a)[:, None], (col - b)[None]
+    u, v = u * u * (3 - 2 * u), v * v * (3 - 2 * v)
+    return ((base[a][:, b] * (1 - v) + base[a][:, b + 1] * v) * (1 - u)
+            + (base[a + 1][:, b] * (1 - v) + base[a + 1][:, b + 1] * v) * u)
+
+
+def _tejido(y, r, color):
+    """Tubo vertical con radio y color distintos en cada punto."""
+    ang = np.linspace(0, 2 * np.pi, y.shape[1])[None]
+    p = np.stack([r * np.sin(ang), y, r * np.cos(ang)], -1)
+    dv, du = np.gradient(p, axis=0), np.gradient(p, axis=1)
+    du[:, 0] = du[:, -1] = (p[:, 1] - p[:, -2]) / 2
+    n = norma(np.cross(du, dv))
+    if (n[..., 0] * p[..., 0] + n[..., 2] * p[..., 2]).mean() < 0:
+        n = -n
+    p, n, color = p[:, ::-1], n[:, ::-1], color[:, ::-1]  # para que las caras miren hacia fuera
+    malla = rejilla(p, n, (255, 255, 255))
+    malla[:, 6:9] = rejilla(color / 255, n, (0, 0, 0))[:, :3]  # mismos triángulos, con el color de cada punto
+    return malla
+
+
 def porro():
-    papel, sombra, carton = (240, 232, 208), (214, 204, 178), (196, 164, 112)
-    piezas = [tubo([(0, -2.3, -.05), (0, -.7, 0), (0, .5, 0), (.06, 1.45, 0)], [.34, .72, .93, .72], papel, lados=34),
-              tubo([(0, -2.35, -.05), (0, -1.75, -.02)], [.37, .46], carton),
-              tubo([(.06, 1.4, 0), (.1, 1.75, 0), (-.05, 2.05, 0)], [.7, .2, .04], sombra),
-              elipsoide((-.04, 2.12, 0), (.14, .14, .14), (255, 120, 30), n=14),
-              tubo([(-.45, -1.5, .4), (0, -1.05, .66), (.55, -.95, .5)], [.015] * 3, sombra)]
-    for x, y in ((-.55, .65), (.62, .38), (.4, -1.15), (-.3, .95), (-.6, -1.0), (.2, -1.55)):
-        piezas.append(elipsoide((x, y, .72 if abs(x) < .45 else .66), (.06, .045, .04), (96, 140, 60), n=8))
+    azar = np.random.default_rng(7)
+
+    def mezcla(a, b, k):
+        return a * (1 - k[..., None]) + np.array(b, float) * k[..., None]
+
+    # papel: arrugas, hierba que se transparenta, costura en diagonal y borde quemado
+    alto, ancho = 170, 121
+    forma = alto, ancho
+    y = np.repeat(np.linspace(-2.1, 1.95, alto)[:, None], ancho, 1)
+    ang = np.linspace(-np.pi, np.pi, ancho)[None]
+    ang = np.roll(ang[:, :-1], ancho // 2, axis=1)
+    ang = np.concatenate([ang, ang[:, :1]], axis=1)  # 0 = de frente, como en _tejido
+    manchas, arrugas = _ruido(azar, forma, (15, 12)), _ruido(azar, forma, (42, 9))
+    fibras = _ruido(azar, forma, (30, 60))
+    r = ancho_porro(y) + (manchas - .5) * .07 + (arrugas - .5) * .045
+    color = np.empty(forma + (3,))
+    color[:] = (243, 236, 218)
+    color = mezcla(color, (176, 172, 120), np.clip((manchas - .5) * 1.5, 0, .55))
+    color = mezcla(color, (206, 190, 156), np.clip((arrugas - .52) * 1.6, 0, .5))
+    color = mezcla(color, (222, 210, 184), (fibras > .62) * .45)
+    costura = np.abs(ang - (.95 + (y + .2) * .13))
+    color = mezcla(color, (182, 160, 118), np.clip(1 - costura / .045, 0, 1) * .8)
+    r = r + np.where((ang > .95 + (y + .2) * .13) & (ang < 2.4), .018, 0)  # el papel monta por encima
+    quema = 1.72 + (_ruido(azar, forma, (2, 14)) - .5) * .34  # altura del borde quemado
+    color = mezcla(color, (150, 104, 58), np.clip((y - quema + .34) / .3, 0, 1) * .85)
+    color = mezcla(color, (40, 32, 30), np.clip((y - quema + .07) / .09, 0, 1))
+    piezas = [_tejido(y, r, color)]
+
+    # punta: brasa entre la ceniza
+    alto, ancho = 46, 97
+    forma = alto, ancho
+    t = np.repeat(np.linspace(0, 1, alto)[:, None], ancho, 1)
+    grumos, finos = _ruido(azar, forma, (9, 13)), _ruido(azar, forma, (18, 30))
+    r = .92 * np.sqrt(np.clip(1 - t ** 2.6, 0, 1)) * (1 + (grumos - .5) * .2 + (finos - .5) * .08)
+    color = np.empty(forma + (3,))
+    color[:] = (150, 148, 150)
+    color = mezcla(color, (214, 212, 212), np.clip((grumos - .45) * 2.4, 0, 1))
+    color = mezcla(color, (78, 74, 78), (finos > .66) * .7)
+    brasa = np.clip(1.25 - t * 2.6 - (grumos - .5) * 1.6, 0, 1)
+    color = mezcla(color, (236, 74, 22), brasa)
+    color = mezcla(color, (255, 190, 70), np.clip((brasa - .7) * 2.2, 0, 1) * (finos > .45))
+    piezas.append(_tejido(1.8 + t * .62 + (grumos - .5) * .06, r, color))
+
+    # boquilla de cartón enrollado
+    alto, ancho = 30, 73
+    forma = alto, ancho
+    y = np.repeat(np.linspace(-2.75, -2.0, alto)[:, None], ancho, 1)
+    color = np.empty(forma + (3,))
+    color[:] = (205, 170, 116)
+    color = mezcla(color, (170, 132, 82), (_ruido(azar, forma, (12, 40)) > .6) * .45)
+    color = mezcla(color, (146, 110, 66), np.clip(1 - (y + 2.75) / .1, 0, 1) * .8)
+    piezas.append(_tejido(y, ancho_porro(y) - .045, color))
+    piezas.append(elipsoide((0, -2.74, 0), (.5, .05, .5), (112, 82, 50), n=26))
+    # hebras de hierba que asoman por el borde del papel
+    for a, alto_, largo in ((-.9, 1.62, .16), (-.25, 1.7, .13), (.5, 1.6, .17), (1.0, 1.68, .12)):
+        c = np.array((np.sin(a) * 1.05, alto_, np.cos(a) * 1.05))
+        piezas.append(tubo([c, c + (.05, largo * .6, .04), c + (-.03, largo, .02)], [.035, .045, .008],
+                           (92, 112, 52), lados=8, pasos=4))
     return piezas
 
 
@@ -136,10 +223,11 @@ PERSONAJES.update({
     "Aguacate": objeto(aguacate, .52, (214, 232, 130), iris=(80, 110, 40), iris2=(170, 210, 90)),
     "Pizza": objeto(pizza, .29, (255, 206, 70), iris=(120, 50, 30), iris2=(210, 110, 60)),
     "Martillo": objeto(martillo, .6, (150, 160, 178), cejas=(40, 44, 58), rubor=None),
-    "Porro": objeto(porro, .96, (240, 232, 208), iris=(140, 40, 40), iris2=(220, 100, 80)),
+    "Porro": objeto(porro, cara_porro, (240, 232, 208), ojos="cansado", iris=(96, 116, 52), iris2=(164, 186, 92),
+                    cejas=(110, 84, 60), rubor=None),
     "Emoji": objeto(emoji, .98, (255, 204, 40), cejas=(120, 72, 20), rubor=(255, 150, 70)),
     "Corazón": objeto(corazon, .52, (236, 40, 90), cejas=(120, 10, 40), rubor=(255, 130, 170)),
     "Estrella": objeto(estrella_cara, .43, (255, 208, 40), cejas=(150, 90, 10), rubor=(255, 150, 70)),
     "Nube": objeto(nube, .86, (244, 248, 255), cejas=(110, 130, 180)),
 })
-PERSONAJES["Porro"]["humo"] = (-.04, 2.25, 0.0)
+PERSONAJES["Porro"].update(humo=(0, 2.4, 0.0), parpado=(222, 208, 176))

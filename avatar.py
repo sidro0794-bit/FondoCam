@@ -408,6 +408,8 @@ def al_frente(datos, z):
     rx = RX * (1 - 0.34 * np.clip(-ty, 0, 1) ** 2)
     base = RZ * np.sqrt(np.clip(1 - (x / rx) ** 2 - ty ** 2, 0.02, 1))
     res = datos.copy()
+    if callable(z):  # la superficie no es plana
+        z = z(x, y)
     res[:, 2] = z + (datos[:, 2] - base)
     res[:, 3:6] = (0, 0, 1)
     return res
@@ -555,6 +557,41 @@ def brazos(p, puntos, manos=(None, None), humo=(None, None), boca=(0, -.66, 1.0)
     return np.vstack(piezas)
 
 
+# grietas de los ojos rojos: caminos quebrados desde el borde del ojo hacia el iris (1 = borde del ojo)
+VENAS = (((.97, -.12), (.80, -.20), (.69, -.10), (.53, -.21), (.42, -.15)), ((.80, -.20), (.70, -.35), (.56, -.36)),
+         ((.88, -.45), (.72, -.52), (.60, -.47), (.44, -.60)), ((.72, -.52), (.62, -.68)),
+         ((-.97, -.15), (-.82, -.08), (-.70, -.21), (-.55, -.12), (-.42, -.20)), ((-.70, -.21), (-.62, -.37), (-.50, -.36)),
+         ((-.86, -.48), (-.70, -.44), (-.58, -.58), (-.42, -.54)), ((-.58, -.58), (-.50, -.74)),
+         ((.22, -.96), (.17, -.80), (.27, -.68)), ((-.16, -.97), (-.21, -.82), (-.11, -.70)))
+
+
+def ojo_cansado(p, s, x, y, abierto):
+    """Ojo medio cerrado: el párpado tapa la mitad de arriba y lo blanco va enrojecido y con venas."""
+    w, h = .28, .29 * abierto
+    tapa = y + h * .1  # hasta aquí baja el párpado
+    corte, r = (y - h, tapa), .105
+    ix, iy = x - s * .01, y - .045 * abierto
+    piezas = [calcomania(x, y, w + .02, h + .02, NEGRO, 0),
+              calcomania(x, y, w, h, p["parpado"], 1),
+              calcomania(x, y, w, h, (255, 214, 206), 2, recorte=corte),
+              calcomania(x, y - h * .1, w * .8, h * .72, (255, 240, 234), 3, recorte=corte)]
+    for camino in VENAS:
+        for k, (a, b) in enumerate(zip(camino, camino[1:])):
+            ax, ay, bx, by = x + s * a[0] * w, y + a[1] * h, x + s * b[0] * w, y + b[1] * h
+            piezas.append(calcomania((ax + bx) / 2, (ay + by) / 2, np.hypot(bx - ax, by - ay) / 2 + .006,
+                                     max(.0105 - .0018 * k, .005), (214, 26, 34), 4, n=12,
+                                     giro=np.arctan2(by - ay, bx - ax), recorte=corte))
+    return piezas + [
+        calcomania(ix, iy, r + .016, r + .016, NEGRO, 5, recorte=corte),
+        calcomania(ix, iy, r, r, p["iris"], 6, recorte=corte),
+        calcomania(ix, iy - .035, r * .74, r * .58, p["iris2"], 7, recorte=corte),
+        calcomania(ix, iy, .05, .055, NEGRO, 8, recorte=corte),
+        calcomania(ix - .04, iy + .025 * abierto, .023, .023 * abierto, BLANCO, 9, recorte=corte),
+        calcomania(x, tapa, w * 1.03, .024, NEGRO, 10),  # borde del párpado
+        calcomania(x, y + h * .62, w * .66, .009, p["cejas"], 10),  # pliegue
+        calcomania(x, y - h - .05, w * .62, .011, (186, 132, 116), 1)]  # ojera
+
+
 def rasgos(p, ojo_izq, ojo_der, boca, sonrisa, cejas, beso, lengua=0):
     """Ojos, boca y cejas: se rehacen en cada imagen. 0 = abierto en los ojos."""
     piezas, tipo = [], p["ojos"]
@@ -572,6 +609,8 @@ def rasgos(p, ojo_izq, ojo_der, boca, sonrisa, cejas, beso, lengua=0):
             piezas += [calcomania(x, y, .28, .02 + .34 * abierto, NEGRO, 2, giro=s * .5)]
             if abierto > .4:
                 piezas.append(calcomania(x - .07, y + .13, .06, .09, BLANCO, 3))
+        elif tipo == "cansado" and abierto > .15:
+            piezas += ojo_cansado(p, s, x, y, abierto)
         elif tipo == "anime" and abierto > .15:
             h = .25 * abierto
             corte = (y - h, y + h)
@@ -587,7 +626,7 @@ def rasgos(p, ojo_izq, ojo_der, boca, sonrisa, cejas, beso, lengua=0):
                 calcomania(x + s * .26, y + h - .035, .09, .028, NEGRO, 7, giro=-s * .65),
                 calcomania(x + s * .29, y + h + .015, .08, .016, NEGRO, 7, giro=s * .45),
             ]
-        elif tipo == "anime":  # ojo cerrado: arco alegre
+        elif tipo in ("anime", "cansado"):  # ojo cerrado: arco alegre
             piezas += [calcomania(x - .11, y - .03, .15, .033, NEGRO, 6, giro=.3),
                        calcomania(x + .11, y - .03, .15, .033, NEGRO, 6, giro=-.3)]
         if p["cejas"]:
