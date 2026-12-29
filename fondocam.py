@@ -730,6 +730,8 @@ if __name__ == "__main__":
         quitar_espera()
         sys.exit(0)
     sys.modules["fondocam"] = sys.modules[__name__]
+    # sin esto, Windows la agrupa con Python y pone su icono en la barra de tareas
+    ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("FondoCam.App")
     root = tk.Tk()
     if os.path.exists(ICONO):
         root.iconbitmap(default=ICONO)
