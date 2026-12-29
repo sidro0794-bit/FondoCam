@@ -1,0 +1,22 @@
+# Cosas tuyas: no se suben nunca
+gemini_clave.txt
+mis_avatares/
+clon.npz
+fondo_vacio.png
+record_*.txt
+prueba.txt
+*_log.txt
+
+# Modelos: la app los descarga sola
+*.task
+*.onnx
+*.tmp
+
+# Python y .exe
+env/
+__pycache__/
+build/
+dist/
+*.exe
+*.zip
+capturas_prueba/
