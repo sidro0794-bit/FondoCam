@@ -42,7 +42,7 @@ Windows 10 y 11 de 64 bits. Lleva dentro la cámara virtual: no hay que instalar
 |---|---|
 | Un índice arriba | Llama en el dedo. Mueve la mano de golpe para lanzarla |
 | Boca muy abierta, 1 segundo | Aliento de fuego |
-| Manos a la cabeza con los codos abiertos, 1,3 segundos | Tu cabeza arde. Repítelo para apagarla |
+| Manos a la cabeza con los codos abiertos, 1,3 segundos | Te arde la cabeza entera 3 segundos |
 | Índice y meñique estirados | Telarañas |
 | Un pulgar arriba, 1,3 segundos | Explosión y fondo negro. Repítelo para volver |
 | Sello ninja, 1,5 segundos | Desapareces. Repítelo para volver |

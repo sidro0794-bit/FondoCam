@@ -1,4 +1,4 @@
-"""Manos a la cabeza 1,3 s, con los codos abiertos: se te prende fuego la cabeza. Repitiéndolo, se apaga."""
+"""Manos a la cabeza 1,3 s, con los codos abiertos: te arde la cabeza entera 3 segundos."""
 from concurrent.futures import ThreadPoolExecutor
 
 import cv2
@@ -7,7 +7,9 @@ import numpy as np
 import rutas
 
 MANTENER = 1.3       # segundos con las manos en la cabeza
-PRENDE, APAGA = 0.35, 0.6
+PRENDE, APAGA = 0.35, 0.5
+DURA = 3.0           # segundos ardiendo, contando el apagado; se apaga sola
+OJOS = ((33, 160, 159, 158, 133, 153, 145, 144), (362, 385, 386, 387, 263, 373, 374, 380))
 
 
 class Ejes:
@@ -141,7 +143,7 @@ class Cabeza:
                 self.veces = min(self.veces, 1)
             elif t - self.desde >= MANTENER and self.veces >= 2 and t - self.confirmado < 0.6:
                 self.desde, self.suelta, self.veces, self.t0 = None, False, 0, t
-                self.estado = "apagando" if self.estado == "ardiendo" else "ardiendo"
+                self.estado = "ardiendo"
         elif self.desde is not None:
             self.desde, self.veces = None, 0
         return bien
@@ -156,8 +158,8 @@ class Cabeza:
             centro, a, b = self.avatar
             nuevo = np.array((*centro, a, b, *e.arriba), float)
         else:
-            centro = e.frente - e.arriba * e.alto * 0.25
-            nuevo = np.array((*centro, e.ancho * 0.63, e.alto * 0.62, *e.arriba), float)
+            centro = e.frente - e.arriba * e.alto * 0.33  # del pelo a la barbilla
+            nuevo = np.array((*centro, e.ancho * 0.66, e.alto * 0.74, *e.arriba), float)
         if self.aliento.encoger:
             nuevo[:2] = self.aliento._sitio(nuevo[:2])
             nuevo[2:4] *= 0.42
@@ -166,9 +168,25 @@ class Cabeza:
         self.sitio_t = t
         return True
 
+    def _abrasar(self, img, cara):
+        """La cara se oscurece y se tiñe de brasa."""
+        filas, columnas = np.flatnonzero(cara.max(axis=1) > 0.01), np.flatnonzero(cara.max(axis=0) > 0.01)
+        if not len(filas):
+            return
+        ay, by, ax, bx = filas[0], filas[-1] + 1, columnas[0], columnas[-1] + 1
+        zona = img[ay * 4:by * 4, ax * 4:bx * 4]
+        gris = cv2.cvtColor(zona, cv2.COLOR_BGR2GRAY)
+        k = np.arange(256) / 255
+        tabla = np.dstack([np.clip(c, 0, 255) for c in (k ** 3 * 90, k ** 1.9 * 215, k ** 1.15 * 330)]).astype(np.uint8)
+        brasa = cv2.LUT(cv2.merge((gris, gris, gris)), tabla)
+        m = cv2.resize(cara[ay:by, ax:bx].astype(np.float32) * 0.85, (zona.shape[1], zona.shape[0]))
+        zona[:] = cv2.blendLinear(brasa, np.ascontiguousarray(zona), m, 1 - m)
+
     def pintar(self, img, t):
         """Devuelve la imagen con las llamas (la misma si no hay nada que pintar)."""
-        if self.estado == "apagando" and t - self.t0 > APAGA:
+        if self.estado == "ardiendo" and t - self.t0 >= DURA - APAGA:
+            self.estado, self.t0 = "apagando", self.t0 + DURA - APAGA
+        if self.estado == "apagando" and t - self.t0 >= APAGA:
             self.estado = "nada"
         if not self.activa and not (self.cargando and self.veces) or not self._colocar(t):
             return img
@@ -176,40 +194,56 @@ class Cabeza:
         if self.estado == "ardiendo":  # prende de golpe y se asienta
             fuerza = min(1.0, dt / PRENDE) + 0.55 * np.exp(-((dt - PRENDE) / 0.22) ** 2)
         elif self.estado == "apagando":
-            fuerza = 1 - dt / APAGA
+            fuerza = max(0.0, 1 - dt / APAGA)
         else:  # mientras aguantas, va humeando
             fuerza = 0.3 * min(1.0, (t - self.desde) / MANTENER) ** 1.5
         x, y, a, b, ux, uy = self.sitio
         arriba = np.array((ux, uy)) / max(np.hypot(ux, uy), 1e-6)
         img = img.copy()
         fuego = self.aliento.fuego
-        # coordenadas de la cabeza: s de lado a lado (-1..1) y h por encima del pelo, en anchos de cabeza
-        dx, dy = fuego.x - x, fuego.y - y
-        s = (-dx * arriba[1] + dy * arriba[0]) / a
-        alto = dx * arriba[0] + dy * arriba[1]
         ruido = fuego._llamas(t)
         otro = np.roll(ruido, 97, axis=1)
-        sube = np.clip((alto - b * 0.3) / a, 0, 3)
-        s = s + (ruido - 0.5) * 0.75 * np.clip(sube, 0, 1.3) + 0.07 * np.sin(t * 6 + sube * 3.5) * sube
-        s = s * (1 + 0.22 * np.clip(sube - 0.7, 0, 2))  # se juntan en punta
-        dentro = np.sqrt(np.clip(1 - (s / 1.06) ** 2, 0, 1))
-        h = (alto - b * dentro) / a
-        largo = (0.25 + 1.75 * dentro) * (0.35 + 1.15 * otro) * max(fuerza, 0.02)
-        lados = np.clip((1.16 - np.abs(s)) / 0.2, 0, 1)
-        sobre = np.clip(1 - h / largo, 0, 1) ** 0.8  # llamas hacia arriba
-        pelo = np.clip(1 + h / (0.5 + 0.3 * np.abs(s) ** 3), 0, 1)  # y un poco por delante, sin tapar la cara
-        calor = np.where(h > 0, sobre, pelo ** 1.3) * lados * (0.5 + 0.85 * ruido) * min(fuerza * 1.6, 1)
-        calor = calor.astype(np.float32)
-        tapa = np.clip(calor * 1.9 - 0.16, 0, 0.92) * np.where(h > 0, 1, 0.35 + 0.65 * pelo)
-        self.aliento._sumar(img, np.clip(calor, 0, 0.96), tapa.astype(np.float32))
-        # la luz del fuego en tu cara y alrededor
-        d = np.sqrt(dx * dx + (dy + b * 0.5) ** 2) / (a * 3.2)
+        dx, dy = fuego.x - x, fuego.y - y
+        # coordenadas de la cabeza: 1 = el borde. s, de lado a lado; v, hacia arriba
+        s = (-dx * arriba[1] + dy * arriba[0]) / a
+        v = (dx * arriba[0] + dy * arriba[1]) / b
+        sube = np.clip(v, 0, 4)
+        s = s + (ruido - 0.5) * 0.5 * np.clip(sube + 0.25, 0, 1.6) + 0.08 * np.sin(t * 6 + sube * 3) * sube
+        s = s * (1 + 0.3 * np.clip(sube - 1, 0, 2))  # se juntan en punta
+        estira = 1 + 1.75 * min(fuerza, 1.4) * (0.7 + 0.85 * otro)  # las llamas salen hacia arriba
+        borde = np.sqrt(s * s + np.where(v > 0, v / estira, v) ** 2)
+        calor = np.clip((1.36 - borde + (ruido - 0.5) * 0.55) * 1.3, 0, 1) * (0.6 + 0.65 * ruido)
+        # fuego que no falta nunca pegado a la cabeza, con el borde irregular y sin llegar al cuello
+        fino = cv2.resize(ruido, None, fx=0.5, fy=1, interpolation=cv2.INTER_AREA)
+        fino = np.hstack([fino, fino[:, ::-1]])  # el mismo ruido con lenguas más finas, en espejo: sin costuras
+        lleno = np.clip((1.2 - borde + (fino - 0.5) * 0.75) / 0.45, 0, 1) * np.clip((v + 1.12) / 0.4, 0, 1)
+        calor = np.maximum(calor * np.clip((v + 1.35) / 0.4, 0, 1), lleno * (0.42 + 0.5 * fino))
+        calor = (calor * min(fuerza * 1.5, 1)).astype(np.float32)
+        # en la cara el fuego es más transparente, para que se te siga viendo
+        cara = np.clip(1.35 - np.sqrt(((-dx * arriba[1] + dy * arriba[0]) / (a * 0.86)) ** 2
+                                      + ((dx * arriba[0] + dy * arriba[1] + b * 0.2) / (b * 0.82)) ** 2), 0, 0.5) * 2
+        cara = cara.astype(np.float32)
+        self._abrasar(img, cara * min(fuerza, 1))
+        lenguas = np.clip((ruido * 0.6 + otro * 0.4 - 0.5) * 3.2, 0, 1)  # llamas sueltas que cruzan la cara
+        calor = calor * (1 - cara * (0.5 - 0.42 * lenguas))
+        tapa = np.clip(calor * 2.0 - 0.15, 0, 0.93) * (1 - cara * (0.86 - 0.5 * lenguas))
+        self.aliento._sumar(img, np.clip(calor, 0, 0.97), tapa.astype(np.float32))
+        # ojos al rojo vivo y la luz del fuego alrededor
+        d = np.sqrt(dx * dx + (dy + b * 0.4) ** 2) / (a * 3.6)
         luz = np.clip(1 - d, 0, 1) ** 2 * 0.24 * min(fuerza, 1.2) * (1 + 0.18 * np.sin(t * 31) * np.sin(t * 13))
-        self.aliento._sumar(img, luz.astype(np.float32))
+        luz = luz.astype(np.float32)
+        if self.avatar is None and self.activa:
+            ojos = np.zeros_like(luz)
+            for ojo in OJOS:
+                p = self.aliento._sitio(self.aliento.puntos[list(ojo)])
+                cv2.fillPoly(ojos, [np.round(p / 4 * 16).astype(np.int32)], 1.0, cv2.LINE_AA, 4)
+            halo = cv2.GaussianBlur(ojos, (0, 0), max(a / 28, 1)) * 0.9
+            luz = luz + (cv2.GaussianBlur(ojos, (0, 0), 0.8) * 0.85 + halo) * min(fuerza, 1)
+        self.aliento._sumar(img, luz)
         for i in range(int(26 * min(fuerza, 1))):  # ascuas que salen volando
             f = (t * (0.5 + i % 5 * 0.12) + i * 0.381) % 1.0
             lado = np.sin(i * 2.4) * 0.95 + np.sin(t * 3 + i) * 0.22 * f
-            q = np.array((x, y)) + arriba * (b * 0.7 + f * a * 3.4) + np.array((-arriba[1], arriba[0])) * lado * a
+            q = np.array((x, y)) + arriba * (b * 0.3 + f * a * 4) + np.array((-arriba[1], arriba[0])) * lado * a
             r = max(1, round(a / 60 * (1.6 - f)))
             cv2.circle(img, (int(q[0]), int(q[1])), r, (70, 210 - int(f * 130), 255), -1, cv2.LINE_AA)
         return img

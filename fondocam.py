@@ -48,7 +48,7 @@ GESTOS = (
     ("Llama en el dedo", "Un índice arriba", "Mueve la mano de golpe para lanzarla y llenar la pantalla de fuego."),
     ("Aliento de fuego", "Boca muy abierta, 1 segundo", "Echas fuego mientras la tengas abierta."),
     ("Cabeza en llamas", "Manos a la cabeza, 1,3 segundos", "Te arde la cabeza entera. "
-     "Pon los codos abiertos a los lados. Repítelo para apagarla."),
+     "Pon los codos abiertos a los lados. Se apaga sola a los 3 segundos."),
     ("Telarañas", "Índice y meñique estirados", "Salen telarañas por toda la pantalla."),
     ("Explosión", "Un pulgar arriba, 1,3 segundos", "Explota todo detrás de ti y el fondo se queda negro. "
      "Repítelo para volver."),
