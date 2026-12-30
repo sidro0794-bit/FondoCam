@@ -32,6 +32,7 @@ class Aliento:
         self.zoom, self.donde = False, (W / 2, H / 2)  # si estás lejos, se amplía donde estabas
         self.azar = np.random.default_rng()
         self.manchas = {}
+        self.puntos, self.puntos_t, self.siempre = None, 0, False  # la última cara, para el fuego de la cabeza
         self.encoger = False  # modo stream: tú sales pequeño abajo a la izquierda
         self.apagar()
 
@@ -46,12 +47,14 @@ class Aliento:
 
     def mirar(self, frame, t):
         # parado mira 10 veces por segundo; con la boca abierta, en todos los fotogramas
-        if self.estado == "nada" and t - self.mirado < 0.1:
+        if self.estado == "nada" and not self.siempre and t - self.mirado < 0.1:
             return
         self.mirado = t
         if self.detector is None:
             self.detector = juegos.Cara(self.W, self.H)
         p = self._buscar(frame, t)
+        if p is not None:
+            self.puntos, self.puntos_t = p, t
         self.actualizar(None if p is None else medir(p), t)
 
     def _buscar(self, frame, t):

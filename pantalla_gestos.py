@@ -13,6 +13,7 @@ import numpy as np
 import rutas
 
 import aliento
+import cabeza
 import explosion
 import fuego
 import jutsu
@@ -282,6 +283,7 @@ class PantallaGestos:
         self.telarana = telarana.Telarana(W, H)
         self.explosion = explosion.Explosion(W, H, self.fuego)
         self.aliento = aliento.Aliento(W, H, self.fuego)
+        self.cabeza = cabeza.Cabeza(W, H, self.aliento)
         self.opciones_cerca = vision.HandLandmarkerOptions(base_options=BaseOptions(model_asset_buffer=datos),
                                                            num_hands=2)
         self.vision = vision
@@ -360,6 +362,7 @@ class PantallaGestos:
         self.aliento.apagar()
         self.telarana.apagar()
         self.explosion.apagar()
+        self.cabeza.apagar()
         self.jutsu.estado, self.jutsu.desde = "visible", None
 
     def buscar(self, frame):
@@ -385,6 +388,13 @@ class PantallaGestos:
                 self.fuego.actualizar(manos, t)
                 self.control.pausar()
                 self.jutsu.desde = None
+            elif self.jutsu.estado == "visible" and not self.jutsu.animando and self.cabeza.actualizar(
+                    frame, manos, t, not self.pizarra.activa and not self.control.pellizcos):
+                self.control.pausar()  # con las manos en la cabeza no hay otros gestos
+                self.fuego.apagar()
+                self.jutsu.desde = self.explosion.desde = self.ok_desde = None
+                if self.telarana.estado == "cargando":
+                    self.telarana.apagar()
             else:
                 sellando = self.jutsu.actualizar(manos + cerca if jutsu.sello(manos + cerca) else manos, t)
                 if sellando or self.jutsu.animando or self.jutsu.estado == "oculto":
@@ -413,7 +423,7 @@ class PantallaGestos:
         # apagado solo mira 10 veces por segundo, para no quitar fluidez
         seguido = (self.control.activo or self.pizarra.activa or self.pizarra.cargando
                    or self.jutsu.cargando or self.fuego.cargando or self.ok_desde or self.telarana.cargando
-                   or self.explosion.cargando)
+                   or self.explosion.cargando or self.cabeza.cargando)
         if self.tarea is None and (seguido or t - self.pedido > 0.1):
             self.pedido = t
             imagen = self._preparar(frame)
@@ -456,9 +466,11 @@ class PantallaGestos:
             return img
         t = time.time()
         if self.jutsu.estado == "visible":
+            self.aliento.siempre = self.cabeza.activa or self.cabeza.cargando
             self.aliento.mirar(frame, t)
-            return self.aliento.pintar(img, t)
+            return self.aliento.pintar(self.cabeza.pintar(img, t), t)
         self.aliento.apagar()
+        self.cabeza.apagar()
         return img
 
     def _componer(self, frame, salida, monitor, imagen):
@@ -513,6 +525,7 @@ class PantallaGestos:
         self.soltar()
         self.hilo.shutdown(wait=True)
         self.det.close()
+        self.cabeza.cerrar()
         if self.det_juego:
             self.det_juego.close()
         if self.det_cerca:

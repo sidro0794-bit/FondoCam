@@ -262,6 +262,7 @@ class Motor:
         dibujante.estilo = estilos.SOMBREADO.get(estilo, 0)
         seguidor.manos_activas = self.gestos_activos and not dibujado
         pos, escala, angulos, cara = seguidor.leer(f)
+        self.cabeza_vt = (pos[0], pos[1]), avatar.RX * escala * 1.12, avatar.RY * escala * 1.15
         ahora = time.time()
         acciones = self.gestos.actualizar(seguidor.manos_px, seguidor.boca, escala / .7, ahora)
         manos, tipo = seguidor.manos_modelo(), self.elegido["fumas"]
@@ -420,6 +421,7 @@ class Motor:
                                 monitor = manos.monitor = max(ventana.monitores(), key=lambda m: m[2] * m[3])
                             manos.hay_clon, manos.juego = self.clon.hay, self.juego
                             manos.aliento.encoger = bool(self.modo_stream and bg is not None)
+                            manos.cabeza.avatar = self.cabeza_vt if vtuber else None
                             if manos.jutsu.estado != "visible":
                                 manos.explosion.apagar()
                             elif not self.juego.activo:  # antes que los demás efectos, para que queden encima

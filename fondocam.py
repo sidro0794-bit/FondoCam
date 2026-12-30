@@ -47,6 +47,8 @@ GESTOS = (
     ("Pizarra", "Dos índices arriba", "El índice pinta y la palma borra. Repite el gesto para cerrarla."),
     ("Llama en el dedo", "Un índice arriba", "Mueve la mano de golpe para lanzarla y llenar la pantalla de fuego."),
     ("Aliento de fuego", "Boca muy abierta, 1 segundo", "Echas fuego mientras la tengas abierta."),
+    ("Cabeza en llamas", "Manos a la cabeza, 1,3 segundos", "Te arde la cabeza entera. "
+     "Pon los codos abiertos a los lados. Repítelo para apagarla."),
     ("Telarañas", "Índice y meñique estirados", "Salen telarañas por toda la pantalla."),
     ("Explosión", "Un pulgar arriba, 1,3 segundos", "Explota todo detrás de ti y el fondo se queda negro. "
      "Repítelo para volver."),
@@ -324,7 +326,7 @@ class Interfaz:
                        wraplength=self.px(235)).pack(side="left", fill="x")
         t = self.tarjeta(p)
         self.texto(t, "3.  Prueba un gesto", 15, negrita=True, anchor="w").pack(fill="x")
-        self.parrafo(t, "Levanta un índice y te saldrá una llama en el dedo. Hay ocho gestos más.", 350)
+        self.parrafo(t, "Levanta un índice y te saldrá una llama en el dedo. Hay nueve gestos más.", 350)
         self.boton(t, "Ver todos los gestos", lambda: self.abrir("Gestos"), icono="\ue8e1")
 
     def pagina_fondo(self, p):
